@@ -57,8 +57,8 @@ podcast-recommender/
 
 ```bash
 # Clone and setup
-git clone https://github.com/YOUR_USERNAME/podcast-recommender.git
-cd podcast-recommender
+git clone https://github.com/MaryamHashemii/Podcast-recommender.git
+cd Podcast-recommender
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
