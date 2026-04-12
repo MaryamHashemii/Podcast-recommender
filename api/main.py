@@ -5,9 +5,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-from src.models.content_based import ContentBasedRecommender
-from src.models.collaborative import CollaborativeRecommender
-from src.models.hybrid import HybridRecommender
+from src.recommender import ContentBasedRecommender, CollaborativeRecommender, HybridRecommender
 
 
 app = FastAPI(
@@ -46,7 +44,7 @@ def _load_models():
     if not data_dir.exists():
         raise RuntimeError(
             "Processed data not found. Run preprocessing first: "
-            "python -m src.data.preprocess"
+            "python -m src.preprocessing"
         )
 
     podcasts = pd.read_csv(raw_dir / "podcasts.csv")
@@ -81,13 +79,75 @@ async def root():
     return {
         "service": "Podcast Recommender API",
         "version": "1.0.0",
-        "endpoints": ["/recommend", "/similar", "/podcast/{id}", "/health"],
+        "endpoints": [
+            "GET  /recommend?podcast_id=1",
+            "GET  /recommend?user_id=1&method=hybrid",
+            "GET  /similar?podcast_id=1&n=5",
+            "GET  /podcast/{id}",
+            "GET  /podcasts?limit=20",
+            "GET  /health",
+            "POST /recommend",
+            "POST /similar",
+        ],
+    }
+
+
+@app.get("/recommend")
+async def recommend(
+    podcast_id: int = None,
+    user_id: int = None,
+    method: str = "hybrid",
+    n: int = 10,
+):
+    if podcast_id is not None:
+        result = _state["content_rec"].get_similar_podcasts(podcast_id, n)
+        if result.empty:
+            raise HTTPException(status_code=404, detail=f"Podcast {podcast_id} not found")
+        return {"podcast_id": podcast_id, "recommendations": result.to_dict("records")}
+
+    if user_id is not None:
+        interactions = _state["interactions"]
+        user_history = interactions[interactions["user_id"] == user_id]
+
+        if user_history.empty and method != "content":
+            raise HTTPException(status_code=404, detail=f"No history for user {user_id}")
+
+        if method == "content":
+            recs = _state["content_rec"].recommend(user_history, n)
+        elif method == "collaborative":
+            recs = _state["collab_rec"].recommend(user_id, n)
+        elif method == "hybrid":
+            recs = _state["hybrid_rec"].recommend(user_id, user_history, n)
+        else:
+            raise HTTPException(status_code=400, detail=f"Unknown method: {method}")
+
+        return {"user_id": user_id, "method": method, "recommendations": recs.to_dict("records")}
+
+    raise HTTPException(status_code=400, detail="Provide podcast_id or user_id")
+
+
+@app.get("/similar")
+async def get_similar_get(podcast_id: int, n: int = 5):
+    result = _state["content_rec"].get_similar_podcasts(podcast_id, n)
+    if result.empty:
+        raise HTTPException(status_code=404, detail=f"Podcast {podcast_id} not found")
+    return {"podcast_id": podcast_id, "similar_podcasts": result.to_dict("records")}
+
+
+@app.get("/podcasts")
+async def list_podcasts(limit: int = 20, offset: int = 0):
+    podcasts = _state["podcasts"]
+    page = podcasts.iloc[offset:offset + limit]
+    return {
+        "total": len(podcasts),
+        "limit": limit,
+        "offset": offset,
+        "podcasts": page.to_dict("records"),
     }
 
 
 @app.post("/recommend")
 async def get_recommendations(request: RecommendationRequest):
-    """Get personalized podcast recommendations for a user."""
     interactions = _state["interactions"]
 
     user_history = interactions[interactions["user_id"] == request.user_id]
@@ -113,7 +173,6 @@ async def get_recommendations(request: RecommendationRequest):
 
 @app.post("/similar")
 async def get_similar(request: SimilarPodcastRequest):
-    """Find podcasts similar to a given podcast."""
     result = _state["content_rec"].get_similar_podcasts(request.podcast_id, request.n)
     if result.empty:
         raise HTTPException(status_code=404, detail=f"Podcast {request.podcast_id} not found")
@@ -122,7 +181,6 @@ async def get_similar(request: SimilarPodcastRequest):
 
 @app.get("/podcast/{podcast_id}")
 async def get_podcast(podcast_id: int):
-    """Get podcast details by ID."""
     podcasts = _state["podcasts"]
     podcast = podcasts[podcasts["podcast_id"] == podcast_id]
     if podcast.empty:

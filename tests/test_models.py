@@ -1,11 +1,9 @@
 import pytest
 import pandas as pd
 import numpy as np
-from src.data.generate_dataset import build_dataset
-from src.data.preprocess import clean_interactions, compute_engagement_score, build_podcast_features
-from src.models.content_based import ContentBasedRecommender
-from src.models.collaborative import CollaborativeRecommender
-from src.models.evaluation import precision_at_k, recall_at_k, ndcg_at_k
+from src.preprocessing import build_dataset, clean_interactions, compute_engagement_score, build_podcast_features
+from src.recommender import ContentBasedRecommender, CollaborativeRecommender
+from src.evaluation import precision_at_k, recall_at_k, ndcg_at_k
 
 
 @pytest.fixture

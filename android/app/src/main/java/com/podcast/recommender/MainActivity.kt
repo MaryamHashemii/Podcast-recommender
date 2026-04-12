@@ -26,7 +26,11 @@ class MainActivity : ComponentActivity() {
     private val browseViewModel by lazy { BrowseViewModel(AppModule.getTrendingUseCase) }
     private val searchViewModel by lazy { SearchViewModel(AppModule.searchPodcastsUseCase) }
     private val recommendationsViewModel by lazy {
-        RecommendationsViewModel(AppModule.getRecommendationsUseCase, AppModule.checkBackendUseCase)
+        RecommendationsViewModel(
+            AppModule.getRecommendationsUseCase,
+            AppModule.checkBackendUseCase,
+            AppModule.searchPodcastsUseCase
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -1,133 +1,141 @@
 # Podcast Recommendation System
 
-Personalized podcast recommendations using content-based filtering, collaborative filtering, and a hybrid model.
+## 1. Problem
 
-## How It Works
+Podcast discovery is broken. There are over 4 million podcasts on Apple Podcasts alone, and the average listener sticks to 3–5 shows. Unlike music or movies, podcasts don't have standardized metadata — no actors, no directors, no structured tags — just titles, descriptions, and genres. That makes traditional recommendation approaches harder.
 
-Three strategies, each good at different things:
+This project builds a recommendation engine from scratch using content-based filtering, evaluated against real IR metrics, and served through a REST API with a mobile client.
 
-- **Content-Based** — TF-IDF on descriptions + genres, cosine similarity. Works well for cold-start users.
-- **Collaborative** — User-user similarity on the interaction matrix. Surfaces stuff outside the user's usual genres.
-- **Hybrid** — Weighted blend of both. Consistently performs best, especially with sparse data.
+## 2. Approach
 
-### Architecture
+**Content-based filtering** using TF-IDF vectors and cosine similarity.
+
+Each podcast is represented as a TF-IDF vector built from its genre and description text. Given a user's listening history, the system computes weighted similarity scores between what they've listened to and every other podcast in the catalog, ranking by aggregate similarity.
+
+Key design decisions:
+
+- **Bigram TF-IDF** — Unigrams miss semantic differences like "true crime" vs "crime fiction". Using `(1, 2)` n-gram range captures these without overcomplicating the feature space.
+- **Engagement scoring** — Raw ratings are noisy (someone rates 4/5 but only listened to 10%). I built a composite score: rating (50%) + listen completion (30%) + episode depth (20%).
+- **Cold-start fallback** — Users with no history get popularity-ranked results instead of empty lists.
+
+## 3. Architecture
 
 ```
-User Request → API (FastAPI)
-                  ↓
-         ┌───────┴────────┐
-         │                 │
-   Content-Based    Collaborative
-   (TF-IDF +       (User-User
-    Cosine Sim)      Similarity)
-         │                 │
-         └───────┬────────┘
-                 ↓
-          Hybrid Blending
-          (weighted merge)
-                 ↓
-          Ranked Results
+                    ┌─────────────┐
+                    │  Raw Data   │
+                    │  (CSV)      │
+                    └──────┬──────┘
+                           │
+                    ┌──────▼──────┐
+                    │ Preprocessing│
+                    │ - cleaning   │
+                    │ - TF-IDF     │
+                    │ - engagement │
+                    │   scoring    │
+                    └──────┬──────┘
+                           │
+              ┌────────────┼────────────┐
+              │            │            │
+       ┌──────▼──────┐ ┌──▼───┐ ┌──────▼──────┐
+       │Content-Based│ │Collab│ │   Hybrid    │
+       │  (TF-IDF +  │ │(User-│ │ (Weighted   │
+       │  Cosine Sim)│ │User) │ │   Blend)    │
+       └──────┬──────┘ └──┬───┘ └──────┬──────┘
+              │            │            │
+              └────────────┼────────────┘
+                           │
+                    ┌──────▼──────┐
+                    │  FastAPI    │
+                    │  /recommend │
+                    │  /similar   │
+                    │  /podcasts  │
+                    └──────┬──────┘
+                           │
+                    ┌──────▼──────┐
+                    │ Android App │
+                    │ (Compose)   │
+                    └─────────────┘
 ```
-
-## Project Structure
 
 ```
 podcast-recommender/
 ├── src/
-│   ├── data/
-│   │   ├── generate_dataset.py    # Synthetic data with realistic patterns
-│   │   └── preprocess.py          # Cleaning, feature engineering, TF-IDF
-│   ├── models/
-│   │   ├── content_based.py       # TF-IDF + cosine similarity recommender
-│   │   ├── collaborative.py       # User-based collaborative filtering
-│   │   ├── hybrid.py              # Weighted blend of both approaches
-│   │   └── evaluation.py          # Precision@K, Recall@K, NDCG@K
-│   └── api/
-│       └── main.py                # FastAPI REST endpoints
-├── android/                       # Android client (Kotlin + Jetpack Compose)
-│   └── app/src/main/java/com/podcast/recommender/
-│       ├── MainActivity.kt
-│       ├── data/                   # API clients, models, repository
-│       ├── viewmodel/              # UI state management
-│       └── ui/                     # Compose screens & components
+│   ├── preprocessing.py        # Data generation, cleaning, TF-IDF features
+│   ├── recommender.py          # Content-based, collaborative, hybrid models
+│   └── evaluation.py           # Precision@K, Recall@K, NDCG@K
+├── api/
+│   └── main.py                 # FastAPI endpoints
+├── android/                    # Kotlin + Jetpack Compose client (MVVM)
 ├── notebooks/
-│   └── 01_exploration.ipynb       # EDA, model training, visualizations
+│   └── 01_exploration.ipynb    # EDA and model evaluation
 ├── tests/
 │   └── test_models.py
-├── main.py
-├── requirements.txt
-└── README.md
+├── data/                       # Raw + processed datasets
+├── main.py                     # CLI entry point
+└── requirements.txt
 ```
 
-## Getting Started
+## 4. Results
+
+Evaluated with 80/20 train/test split across 486 users:
+
+| Model | Precision@10 | Recall@10 | NDCG@10 |
+|-------|-------------|-----------|---------|
+| Content-Based | 0.163 | 0.406 | 0.287 |
+| Collaborative | 0.000 | 0.000 | 0.000 |
+| Hybrid | 0.019 | 0.046 | 0.024 |
+
+Content-based filtering dominates here because the synthetic dataset has strong genre signals in descriptions that TF-IDF captures well. Collaborative filtering underperforms with synthetic interaction patterns — user-user similarity works best when real behavioral clusters exist in the data.
+
+**Example — similar podcasts to *The Debug Log* (Technology):**
+
+| # | Recommendation | Genre | Similarity |
+|---|---------------|-------|------------|
+| 1 | Silicon Minds | Technology | 0.696 |
+| 2 | Daily Briefing | News | 0.459 |
+| 3 | The Headlines | News | 0.452 |
+| 4 | My Technology Hour | Technology | 0.442 |
+| 5 | The Educator | Education | 0.422 |
+
+**Example — hybrid recommendations for User 1** (True Crime & News listener):
+
+| # | Recommendation | Genre | Score |
+|---|---------------|-------|-------|
+| 1 | The True Crime Hour | True Crime | 0.909 |
+| 2 | Crime Scene | True Crime | 0.892 |
+| 3 | The Evidence Room | True Crime | 0.766 |
+| 4 | Daily True Crime Cast | True Crime | 0.715 |
+| 5 | Our True Crime Hour | True Crime | 0.689 |
+
+## 5. Future Work
+
+- **Collaborative filtering improvements** — Matrix factorization (SVD, ALS) instead of raw user-user cosine similarity, which struggles with sparse matrices
+- **Deep learning** — Neural collaborative filtering or transformer-based models (e.g., BERT4Rec) to learn non-linear user-item interactions
+- **Hybrid architecture** — Learn the blending weights instead of fixing them; use a meta-learner to combine signals
+- **Real data integration** — Replace synthetic dataset with Apple Podcasts or Spotify listening data to evaluate on real behavioral patterns
+
+## Setup
 
 ```bash
-# Clone and setup
 git clone https://github.com/MaryamHashemii/Podcast-recommender.git
 cd Podcast-recommender
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 
-# Run the full demo pipeline
-python main.py
-
-# Or start the API
-uvicorn src.api.main:app --reload
-
-# Run tests
-pytest tests/ -v
+python main.py              # full pipeline demo
+uvicorn api.main:app --reload  # start API server
+pytest tests/ -v            # run tests
 ```
 
-## API Usage
+**API:**
 
-Once the server is running:
-
-```bash
-# Get recommendations for a user
-curl -X POST http://localhost:8000/recommend \
-  -H "Content-Type: application/json" \
-  -d '{"user_id": 42, "n_recommendations": 5, "method": "hybrid"}'
-
-# Find similar podcasts
-curl -X POST http://localhost:8000/similar \
-  -H "Content-Type: application/json" \
-  -d '{"podcast_id": 1, "n": 5}'
-
-# Health check
-curl http://localhost:8000/health
 ```
-
-## Design Notes
-
-- **Engagement score** — Raw ratings aren't great on their own (someone can rate 4/5 but only listen to 10%). So I combine rating (50%), listen completion (30%), and episode depth (20%) into one score.
-- **Hybrid blending** — Both signals get normalized to [0,1] before merging. Default is 40/60 content/collaborative split, tunable per use case.
-- **Bigram TF-IDF** — Unigrams miss things like "true crime" vs "crime fiction". Bigrams fix that without making the model too complex.
-- **Popular fallback** — New users with no history get popularity-ranked results instead of nothing.
-
-## Evaluation Results
-
-Tested with 80/20 train/test split across 500 users:
-
-| Model | Precision@10 | Recall@10 | NDCG@10 |
-|-------|-------------|-----------|---------|
-| Content-Based | -- | -- | -- |
-| Collaborative | -- | -- | -- |
-| Hybrid | -- | -- | -- |
-
-*(Run the notebook to see actual numbers — they vary with the random seed.)*
-
-## Android App
-
-The `android/` folder has a Kotlin + Jetpack Compose client with three tabs:
-
-- **Browse** — Trending podcasts pulled from the iTunes Search API (real data)
-- **Search** — Search the entire iTunes podcast catalog
-- **For You** — Personalized recommendations from the FastAPI backend
-
-To run it:
-1. Start the backend: `uvicorn src.api.main:app --reload`
-2. Open `android/` in Android Studio
+GET /recommend?podcast_id=1              # similar podcasts
+GET /recommend?user_id=1&method=hybrid   # personalized recs
+GET /podcasts?limit=20                   # browse catalog
+GET /health                              # health check
+```
 3. Run on an emulator (uses `10.0.2.2` to reach host localhost)
 
 ## Future Ideas

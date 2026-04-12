@@ -58,9 +58,12 @@ def evaluate_recommender(
 
         if hasattr(recommender, "recommend"):
             try:
-                recs = recommender.recommend(user_id, k * 2)
-            except (TypeError, KeyError, AttributeError):
-                recs = recommender.recommend(user_train, k * 2)
+                recs = recommender.recommend(user_id, user_train, k * 2)
+            except TypeError:
+                try:
+                    recs = recommender.recommend(user_id, k * 2)
+                except (TypeError, KeyError, AttributeError):
+                    recs = recommender.recommend(user_train, k * 2)
 
         if recs.empty:
             continue

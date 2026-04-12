@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.podcast.recommender.presentation.components.PodcastListItem
 import com.podcast.recommender.presentation.components.SectionHeader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,39 +124,45 @@ fun RecommendationsScreen(viewModel: RecommendationsViewModel) {
             }
             else -> {
                 LazyColumn {
-                    items(state.recommendations) { rec ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    if (state.enrichedPodcasts.isNotEmpty()) {
+                        items(state.enrichedPodcasts) { podcast ->
+                            PodcastListItem(podcast = podcast)
+                        }
+                    } else {
+                        items(state.recommendations) { rec ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = rec.title ?: "Podcast #${rec.podcastId}",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    rec.genre?.let {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = rec.title ?: "Podcast #${rec.podcastId}",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        rec.genre?.let {
+                                            Text(
+                                                text = it,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    rec.score?.let {
+                                        Text(
+                                            text = "%.3f".format(it),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.secondary
                                         )
                                     }
-                                }
-                                rec.score?.let {
-                                    Text(
-                                        text = "%.3f".format(it),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
                                 }
                             }
                         }

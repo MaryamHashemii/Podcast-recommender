@@ -1,8 +1,5 @@
-from src.data.generate_dataset import build_dataset
-from src.data.preprocess import preprocess_all
-from src.models.content_based import ContentBasedRecommender
-from src.models.collaborative import CollaborativeRecommender
-from src.models.hybrid import HybridRecommender
+from src.preprocessing import build_dataset, preprocess_all
+from src.recommender import ContentBasedRecommender, CollaborativeRecommender, HybridRecommender
 
 
 def main():
@@ -46,7 +43,7 @@ def main():
 
     print("\n" + "=" * 60)
     print("Done! Check notebooks/01_exploration.ipynb for full analysis.")
-    print("Run the API: uvicorn src.api.main:app --reload")
+    print("Run the API: uvicorn api.main:app --reload")
     print("=" * 60)
 
 
