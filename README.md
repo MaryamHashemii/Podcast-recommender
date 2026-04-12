@@ -44,11 +44,17 @@ podcast-recommender/
 │   │   └── evaluation.py          # Precision@K, Recall@K, NDCG@K
 │   └── api/
 │       └── main.py                # FastAPI REST endpoints
+├── android/                       # Android client (Kotlin + Jetpack Compose)
+│   └── app/src/main/java/com/podcast/recommender/
+│       ├── MainActivity.kt
+│       ├── data/                   # API clients, models, repository
+│       ├── viewmodel/              # UI state management
+│       └── ui/                     # Compose screens & components
 ├── notebooks/
 │   └── 01_exploration.ipynb       # EDA, model training, visualizations
 ├── tests/
-│   └── test_models.py             # Unit tests for models and metrics
-├── main.py                        # Run the full pipeline demo
+│   └── test_models.py
+├── main.py
 ├── requirements.txt
 └── README.md
 ```
@@ -111,6 +117,19 @@ Tested with 80/20 train/test split across 500 users:
 
 *(Run the notebook to see actual numbers — they vary with the random seed.)*
 
+## Android App
+
+The `android/` folder has a Kotlin + Jetpack Compose client with three tabs:
+
+- **Browse** — Trending podcasts pulled from the iTunes Search API (real data)
+- **Search** — Search the entire iTunes podcast catalog
+- **For You** — Personalized recommendations from the FastAPI backend
+
+To run it:
+1. Start the backend: `uvicorn src.api.main:app --reload`
+2. Open `android/` in Android Studio
+3. Run on an emulator (uses `10.0.2.2` to reach host localhost)
+
 ## Future Ideas
 
 - SVD-based collaborative filtering (current approach doesn't scale well)
@@ -120,4 +139,4 @@ Tested with 80/20 train/test split across 500 users:
 
 ## Stack
 
-Python, pandas, NumPy, scikit-learn, FastAPI, pytest
+Python, pandas, NumPy, scikit-learn, FastAPI, pytest, Kotlin, Jetpack Compose, Retrofit
